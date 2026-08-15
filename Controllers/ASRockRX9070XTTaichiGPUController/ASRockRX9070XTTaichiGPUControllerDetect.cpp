@@ -14,37 +14,52 @@
 #include "RGBController_ASRockRX9070XTTaichiGPU.h"
 #include "i2c_smbus.h"
 
+#include <cstdint>
 #include <string>
+#include <vector>
+
+extern "C"
+{
+#if defined(__GNUC__)
+__attribute__((used, visibility("default")))
+#endif
+const char* ASROCK_RX9070XT_TAICHI_BUILD_MARKER = "ASRock RX 9070 XT Taichi";
+}
 
 namespace
 {
-    static constexpr uint16_t AMD_PCI_VENDOR_ID                  = 0x1002;
-    static constexpr uint16_t AMD_NAVI48_RX9070XT_PCI_DEVICE_ID  = 0x7550;
-    static constexpr uint16_t ASROCK_PCI_SUBSYSTEM_VENDOR_ID     = 0x1849;
-    static constexpr uint16_t ASROCK_RX9070XT_TAICHI_SUBDEVICE_ID = 0x5401;
-    static constexpr uint8_t  ASROCK_RX9070XT_RGB_ADDRESS        = ASRockRX9070XTTaichiGPUController::I2C_ADDRESS;
+    static constexpr uint8_t ASROCK_RX9070XT_RGB_ADDRESS        = 0x36;
+    static constexpr int     ASROCK_RX9070XT_TAICHI_TEST_BUS_ID = 8;
 }
 
-void DetectASRockRX9070XTTaichiGPUControllers(i2c_smbus_interface* bus, uint8_t address, const std::string& name)
+void DetectASRockRX9070XTTaichiGPUControllers(std::vector<i2c_smbus_interface*>& busses)
 {
-    if(bus == nullptr)
+    for(i2c_smbus_interface* bus : busses)
     {
+        if(bus == nullptr)
+        {
+            continue;
+        }
+
+        // Local native test detector:
+        // The tested Taichi controller was found on the AMDGPU OEM I2C bus at address 0x36.
+        // The installer patches this bus number after detecting the target system's OEM bus.
+        if(bus->bus_id != ASROCK_RX9070XT_TAICHI_TEST_BUS_ID)
+        {
+            continue;
+        }
+
+        const std::string name = "ASRock RX 9070 XT Taichi";
+
+        ASRockRX9070XTTaichiGPUController* controller = new ASRockRX9070XTTaichiGPUController(bus, name);
+        RGBController_ASRockRX9070XTTaichiGPU* rgb_controller = new RGBController_ASRockRX9070XTTaichiGPU(controller);
+
+        LOG_INFO("[%s] Registering ASRock RX 9070 XT Taichi RGB controller on I2C bus %d address 0x%02X",
+                 name.c_str(), bus->bus_id, ASROCK_RX9070XT_RGB_ADDRESS);
+
+        ResourceManager::get()->RegisterRGBController(rgb_controller);
         return;
     }
-
-    ASRockRX9070XTTaichiGPUController* controller = new ASRockRX9070XTTaichiGPUController(bus, name);
-    RGBController_ASRockRX9070XTTaichiGPU* rgb_controller = new RGBController_ASRockRX9070XTTaichiGPU(controller);
-
-    LOG_INFO("[%s] Registering ASRock RX 9070 XT Taichi RGB controller on I2C bus %d address 0x%02X",
-             name.c_str(), bus->bus_id, address);
-
-    ResourceManager::get()->RegisterRGBController(rgb_controller);
 }
 
-REGISTER_I2C_PCI_DETECTOR("ASRock RX 9070 XT Taichi",
-                          DetectASRockRX9070XTTaichiGPUControllers,
-                          AMD_PCI_VENDOR_ID,
-                          AMD_NAVI48_RX9070XT_PCI_DEVICE_ID,
-                          ASROCK_PCI_SUBSYSTEM_VENDOR_ID,
-                          ASROCK_RX9070XT_TAICHI_SUBDEVICE_ID,
-                          ASROCK_RX9070XT_RGB_ADDRESS);
+REGISTER_I2C_DETECTOR("ASRock RX 9070 XT Taichi", DetectASRockRX9070XTTaichiGPUControllers);

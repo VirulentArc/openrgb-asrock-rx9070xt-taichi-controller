@@ -2,151 +2,165 @@
 
 Native OpenRGB controller source for the ASRock Radeon RX 9070 XT Taichi GPU RGB controller.
 
-This is **not** a standalone OpenRGB plugin. To test it right now, you add the controller folder to an OpenRGB source checkout and rebuild OpenRGB.
+## What this is
 
-## Status
+This repository adds native OpenRGB support for the ASRock Radeon RX 9070 XT Taichi GPU RGB controller.
 
-Experimental native controller source.
+The controller is compiled into OpenRGB. After installation, OpenRGB opens normally from the existing app menu, autostart entry, or `openrgb` command.
 
-This was created from the tested Linux console-controller results for the ASRock RX 9070 XT Taichi. The console version confirmed the RGB controller address, channel map, and Taichi-specific dummy-write behaviour, but this native OpenRGB controller still needs testing on the actual Taichi hardware.
+This is the Taichi version of the native controller install model used by the Steel Legend controller. It uses the same tested OpenRGB source commit instead of whichever OpenRGB branch happens to be current.
 
-## Replaces the old plugin approach
 
-The earlier standalone OpenRGB plugin approach has been abandoned. This repository contains native OpenRGB controller source instead.
+## Versioning
 
-If this controller is eventually accepted upstream into OpenRGB, users will not need a separate plugin or a separate local patch. The card would appear as a normal OpenRGB device.
+Taichi versions are separate from Steel Legend versions.
 
-## Compatibility
+This package is `0.1.1-native-test` because the Taichi native controller is still a hardware test package. It uses the install/build model that was proven on the Steel Legend controller, but the Taichi runtime result still needs confirmation on Taichi hardware.
 
-Target card:
+## Supported hardware
 
-- ASRock Radeon RX 9070 XT Taichi
-
-PCI/subsystem detector:
+Test target:
 
 ```text
-1002:7550 / 1849:5401
+ASRock Radeon RX 9070 XT Taichi
+RGB controller on the AMDGPU OEM I2C bus
+Default RGB controller address: 0x36
 ```
 
-RGB controller:
+Known Taichi zones from console-controller testing:
 
 ```text
-I2C address: 0x36
+ARGB Header = channel 7
+Top / Logo  = channel 6
+Fan         = channel 8
 ```
 
-Tested Taichi channel map from the console controller:
+## Taichi-specific behaviour
 
-```text
-6 = Top Side / Logo Lighting
-7 = GPU ARGB Header
-8 = Fan Lighting
-```
+Console-controller testing showed that the Taichi can ignore the next normal RGB command after an animated mode unless an all-zero dummy packet is sent first.
 
-## Taichi-specific quirk
+This native controller sends that dummy packet before normal RGB writes.
 
-The Taichi test script needed a dummy all-zero I2C write before applying a normal command. Without that, the first command after an animated mode could be ignored.
+## Platform support
 
-This native controller keeps that behaviour and sends the dummy packet before normal RGB writes.
+The controller source is for Linux OpenRGB builds.
 
-## Install / test locally
+The installer currently supports Arch-based distributions, including CachyOS and Arch Linux. It uses `pacman` to install build dependencies, rebuilds OpenRGB with this controller added, then replaces the installed OpenRGB binary.
 
-Until this is included upstream in OpenRGB, using it requires rebuilding OpenRGB from source.
+Other Linux distributions may work, but they need the equivalent OpenRGB build dependencies installed manually. See the distro dependency notes below.
 
-### 1. Clone or open an OpenRGB source checkout
+Windows is not supported by this installer.
 
-Use an OpenRGB source tree compatible with the version you want to test.
+## Install
 
-Example:
+Run this command:
 
 ```bash
-git clone https://gitlab.com/CalcProgrammer1/OpenRGB.git
-cd OpenRGB
+curl -fsSL https://raw.githubusercontent.com/VirulentArc/openrgb-asrock-rx9070xt-taichi-controller/main/install.sh -o /tmp/openrgb-asrock-taichi-install.sh && bash /tmp/openrgb-asrock-taichi-install.sh
 ```
 
-### 2. Copy the controller folder into OpenRGB
+Then open OpenRGB normally.
 
-From this repository, copy:
+## Manual bus or address override
+
+The installer tries to detect the AMDGPU OEM I2C bus and confirms the RGB controller address.
+
+Known Taichi default:
 
 ```text
-Controllers/ASRockRX9070XTTaichiGPUController
+address 0x36
 ```
 
-into the OpenRGB source tree's `Controllers/` folder.
-
-Example:
+The first Taichi tester reported the AMDGPU OEM bus as `i2c-8`. If automatic detection does not pick the right bus, force it:
 
 ```bash
-cp -r Controllers/ASRockRX9070XTTaichiGPUController /path/to/OpenRGB/Controllers/
+ASROCK_RX9070XT_TAICHI_I2C_BUS=8 bash /tmp/openrgb-asrock-taichi-install.sh
 ```
 
-### 3. Build OpenRGB
-
-From the OpenRGB source tree:
+To force both bus and address:
 
 ```bash
-qmake OpenRGB.pro
-make -j$(nproc)
+ASROCK_RX9070XT_TAICHI_I2C_BUS=8 ASROCK_RX9070XT_TAICHI_I2C_ADDR=0x36 bash /tmp/openrgb-asrock-taichi-install.sh
 ```
 
-### 4. Run the rebuilt OpenRGB
-
-From the OpenRGB build/source folder:
+The shorter generic variable names are also accepted:
 
 ```bash
-./openrgb
+ASROCK_RX9070XT_I2C_BUS=8 ASROCK_RX9070XT_I2C_ADDR=0x36 bash /tmp/openrgb-asrock-taichi-install.sh
 ```
 
-Expected device name:
+## Uninstall
+
+Run this command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/VirulentArc/openrgb-asrock-rx9070xt-taichi-controller/main/uninstall.sh -o /tmp/openrgb-asrock-taichi-uninstall.sh && bash /tmp/openrgb-asrock-taichi-uninstall.sh
+```
+
+This restores the OpenRGB binary that was backed up during install.
+
+## Distro dependency notes
+
+The one-command installer handles these automatically on Arch-based distributions.
+
+For other Linux distributions, install the equivalent OpenRGB build dependencies before using the source manually.
+
+Debian / Ubuntu:
+
+```bash
+sudo apt install git build-essential pkgconf qtbase5-dev qttools5-dev-tools libusb-1.0-0-dev libhidapi-dev libmbedtls-dev i2c-tools
+```
+
+Fedora:
+
+```bash
+sudo dnf install git gcc-c++ make pkgconf-pkg-config qt5-qtbase-devel qt5-linguist hidapi-devel libusbx-devel mbedtls-devel i2c-tools
+```
+
+openSUSE:
+
+```bash
+sudo zypper install git gcc-c++ make pkgconf-pkg-config libqt5-qtbase-devel libqt5-linguist libusb-1_0-devel hidapi-devel mbedtls-devel i2c-tools
+```
+
+## Build notes
+
+The installer builds OpenRGB from this tested commit:
 
 ```text
-ASRock RX 9070 XT Taichi
+4306603a28c86e91f4dd4f89b41efd3005f0b810
 ```
 
-## Removing the old plugin
+Do not manually copy this controller into an arbitrary current OpenRGB branch and expect it to build. OpenRGB's native controller APIs have changed across versions. The installer uses the tested commit so the controller source and OpenRGB API match.
 
-If you previously installed the old standalone test plugin, remove it before testing this native controller so OpenRGB does not try to load both versions.
-
-Linux plugin path:
+Build files are placed under:
 
 ```text
-~/.config/OpenRGB/plugins/
+/usr/local/src/openrgb-asrock-taichi
 ```
 
-Remove any old ASRock RX 9070 XT plugin `.so` from that folder before testing the native build.
-
-## Current limitations
-
-- This is native OpenRGB source, not a drop-in plugin.
-- It requires rebuilding OpenRGB until/unless the controller is upstreamed.
-- Native OpenRGB profile/device behaviour depends on OpenRGB's normal controller model.
-- Per-zone hardware mode behaviour may still be limited by OpenRGB's controller-wide mode system.
-- Direct/effects streaming mode is not implemented.
-
-## Technical notes
-
-The controller sends the same 12-byte packet shape used by the console controller:
+Install state and binary backups are placed under:
 
 ```text
-0x10 0x00 <channel> <mode> <R> <G> <B> <speed> <brightness> <direction> 0x1A 0x00
+/usr/local/share/openrgb-asrock-taichi
 ```
 
-Mode values currently exposed:
+The installed OpenRGB binary is replaced at:
 
 ```text
-0x01 Off / Static
-0x02 Breathing
-0x03 Strobe
-0x04 RGB Cycle
-0x05 Random
-0x07 Color Shift
-0x08 Visor
-0x09 Stacking
-0x0A Fill Wave
-0x0B Traveling Wave
-0x0C Marquee Color
-0x0D Marquee Random
-0x0E Color Wave
-0x0F Rainbow
+/usr/bin/openrgb
 ```
 
-Do not test unknown mode values blindly. Earlier testing on related ASRock GPU RGB controllers showed that unsupported values can freeze the RGB controller until a full cold power cycle.
+## Logs
+
+The installer writes build logs here:
+
+```text
+/tmp/openrgb-asrock-qmake.log
+/tmp/openrgb-asrock-build.log
+/tmp/openrgb-asrock-devices.log
+```
+
+## License
+
+GPL-2.0-or-later, matching OpenRGB.

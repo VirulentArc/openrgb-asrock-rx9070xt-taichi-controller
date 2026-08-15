@@ -51,7 +51,7 @@ RGBController_ASRockRX9070XTTaichiGPU::RGBController_ASRockRX9070XTTaichiGPU(ASR
     name        = "ASRock RX 9070 XT Taichi";
     vendor      = "ASRock";
     description = "ASRock RX 9070 XT Taichi GPU RGB Controller";
-    version     = "0.1.0-native-test";
+    version     = "0.1.1-native-test";
     serial      = "";
     location    = controller ? controller->GetLocation() : "I2C bus unavailable";
     type        = DEVICE_TYPE_GPU;
